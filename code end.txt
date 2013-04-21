@@ -1,0 +1,52 @@
+clc; 
+clear; 
+close all;
+%%Load Image
+[filename, pathname] = uigetfile({'*.jpg;*.png;*.bmp'}, 'Select Image'); 
+if isequal(filename,0)
+disp('No image selected'); 
+return;
+end
+I = imread(fullfile(pathname, filename));
+%%Convert to Grayscale
+if size(I,3) == 3
+I_gray = rgb2gray(I); 
+else
+I_gray = I; 
+end
+%%Noise Reduction
+I_med = medfilt2(I_gray, [9 9]);
+%%Contrast Enhancement 
+I_contrast = histeq(I_med);
+%%Sharpening
+I_sharp = imsharpen(I_contrast);
+%%Gaussian Filter
+I_adjust = imfilter(I_gray, fspecial('gaussian',[5 8],300), 'replicate');
+%%Binary Conversion 
+level = graythresh(I_adjust);
+BW = im2bw(I_adjust,level*1.44);
+%%Morphology
+BW_sharp =bwareaopen(BW,250); 
+BW_sharp =imfill(BW_sharp, 'holes');
+%%Object Detection
+stats = regionprops(BW_sharp, 'BoundingBox', 'Area');
+%%Subplot Display 
+figure;
+subplot(3,3,1); imshow(I); title('Original'); 
+subplot(3,3,2); imshow(I_gray); title('Gray Scale'); 
+subplot(3,3,3); imshow(I_med); title('Noise Reduction'); 
+subplot(3,3,4); imshow(I_contrast); title('Contrast Enhancement'); 
+subplot(3,3,5); imshow(I_sharp); title('Edge Enhancement'); 
+subplot(3,3,6); imshow(I_adjust); title('Image Smoothing'); 
+subplot(3,3,7); imshow(BW); title('Binary Conversion'); 
+subplot(3,3,8); imshow(I); title('Detected');
+hold on;
+for k = 2:length(stats)  
+    if stats(k).Area > 1200  % adjust if needed
+        rectangle('Position', stats(k).BoundingBox, ...
+        'EdgeColor', 'r', 'LineWidth', 1.5);
+    end 
+end
+text(10,50,'Detected Objects','Color','red',...
+'FontSize',10,'FontWeight','bold');
+hold off;
